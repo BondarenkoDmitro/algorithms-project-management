@@ -94,7 +94,7 @@ dotnet run --project ProjectManagement.ConsoleApp
 - [x] Дмитро: Реалізувати сутності `TaskItem.cs` та `Project.cs`
 - [x] Олександр: Описати інтерфейс `ISortingAlgorithm.cs` та клас `SortStatistics.cs`
 - [x] Дмитро: Реалізувати генератор наборів даних `TaskDataGenerator.cs` (Random, Sorted, Reverse, Duplicates, Nearly Sorted)
-- [ ] Провести взаємну перевірку коду через Pull Request
+- [x] Провести взаємну перевірку коду через Pull Request
 
 ### Етап 3. Реалізація алгоритмів та структур даних
 - [ ] Дмитро: Реалізувати структуру даних `BinaryHeap.cs` (siftUp, siftDown, Insert, ExtractRoot)
