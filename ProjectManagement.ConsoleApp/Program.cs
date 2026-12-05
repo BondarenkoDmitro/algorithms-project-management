@@ -1,6 +1,8 @@
-﻿using ProjectManagement.Algorithms.Common;
+﻿using System.Diagnostics;
+using ProjectManagement.Algorithms.Common;
 using ProjectManagement.Algorithms.Comparators;
 using ProjectManagement.Algorithms.Heap;
+using ProjectManagement.ConsoleApp.Benchmark;
 using ProjectManagement.Core.Generators;
 using ProjectManagement.Core.Models;
 
@@ -29,6 +31,8 @@ while (true)
     Console.WriteLine("  4 - з дублікатами");
     Console.WriteLine("  5 - майже відсортовані");
     Console.WriteLine("  6 - перевірити всі алгоритми на однакових наборах");
+    Console.WriteLine("  7 - бенчмарк усіх алгоритмів з експортом у CSV");
+    Console.WriteLine("  8 - демонстрація черги задач за пріоритетом");
     Console.WriteLine("  0 - вихід");
     Console.Write("Ваш вибір: ");
 
@@ -43,6 +47,20 @@ while (true)
     if (choice == "6")
     {
         RunVerification();
+        continue;
+    }
+
+    // 1б. Бенчмарк (етап 4): усі алгоритми × 5 наборів × N до 100 000, експорт у CSV.
+    if (choice == "7")
+    {
+        RunBenchmark();
+        continue;
+    }
+
+    // 1в. Демонстрація пріоритетної черги на двійковій купі.
+    if (choice == "8")
+    {
+        DemoPriorityQueue();
         continue;
     }
 
@@ -177,4 +195,123 @@ void RunVerification()
     Console.WriteLine(failures == 0
         ? $"Успіх: {checks} перевірок, усі алгоритми дали правильний порядок."
         : $"ПРОВАЛ: {failures} з {checks} перевірок дали неправильний порядок.");
+}
+
+// Бенчмарк (етап 4): послідовно проганяє всі алгоритми на всіх наборах
+// усіх розмірів плану, пише кожен замір у CSV і показує прогрес.
+void RunBenchmark()
+{
+    Console.Write($"Максимальний N ({string.Join(", ", BenchmarkRunner.StandardSizes)}) [Enter = 100000]: ");
+    var input = Console.ReadLine();
+
+    // null — ввід закінчився, повертаємось у меню, а не падаємо.
+    if (input is null)
+        return;
+
+    var maxSize = BenchmarkRunner.StandardSizes[^1];
+    if (!string.IsNullOrWhiteSpace(input) && (!int.TryParse(input, out maxSize) || maxSize < BenchmarkRunner.StandardSizes[0]))
+    {
+        Console.WriteLine($"Потрібне ціле число не менше {BenchmarkRunner.StandardSizes[0]}.");
+        return;
+    }
+
+    var sizes = BenchmarkRunner.SizesUpTo(maxSize);
+    var path = BenchmarkCsvWriter.ResolveOutputPath();
+    var rows = new List<BenchmarkRow>();
+    var started = Stopwatch.StartNew();
+
+    Console.WriteLine($"Розміри: {string.Join(", ", sizes.Select(size => size.ToString("N0")))}; алгоритмів: {algorithms.Length}; наборів: 5");
+    Console.WriteLine($"CSV: {path}");
+    Console.WriteLine("Увага: InsertionSort на 50 000–100 000 працює десятки секунд — це очікувано для O(n^2).");
+
+    using (var writer = BenchmarkCsvWriter.CreateWriter(path))
+    {
+        writer.WriteLine(BenchmarkCsvWriter.Header);
+
+        BenchmarkRunner.Run(sizes, algorithms,
+            row =>
+            {
+                // Пишемо і скидаємо на диск одразу: довгий прогін не втратиться,
+                // навіть якщо вікно закриють посередині.
+                writer.WriteLine(BenchmarkCsvWriter.FormatRow(row));
+                writer.Flush();
+                rows.Add(row);
+
+                Console.WriteLine(
+                    $"  {row.Algorithm,-13} {row.DataSet,-13} n={row.Size,7:N0}  " +
+                    $"порівнянь: {row.Comparisons,14:N0}  перестановок: {row.Swaps,14:N0}  " +
+                    $"час: {row.Milliseconds,9:F3} мс{(row.SortedCorrectly ? "" : "  <-- ПОМИЛКА ПОРЯДКУ")}");
+            },
+            message => Console.WriteLine($"\n{message}"));
+    }
+
+    started.Stop();
+
+    Console.WriteLine();
+    Console.WriteLine($"Готово: {rows.Count} замірів за {started.Elapsed.TotalSeconds:F1} с");
+    if (rows.Any(row => !row.SortedCorrectly))
+        Console.WriteLine("УВАГА: частина прогонів дала неправильний порядок — перевірте алгоритм!");
+
+    PrintBenchmarkSummary(rows);
+    Console.WriteLine($"CSV збережено: {path}");
+    Console.WriteLine("Для звіту запускайте у Release: dotnet run -c Release --project ProjectManagement.ConsoleApp");
+}
+
+// Зведена таблиця часу на найбільшому N — те, що йде в розділ 4 звіту.
+void PrintBenchmarkSummary(List<BenchmarkRow> rows)
+{
+    if (rows.Count == 0)
+        return;
+
+    var biggest = rows.Max(row => row.Size);
+    var names = rows.Where(row => row.Size == biggest).Select(row => row.Algorithm).Distinct().ToList();
+
+    Console.WriteLine();
+    Console.WriteLine($"Час (медіана, мс) при N = {biggest:N0}:");
+    Console.Write($"{"Набір",-14}");
+    foreach (var name in names)
+        Console.Write($"{name,14}");
+    Console.WriteLine();
+
+    foreach (var group in rows.Where(row => row.Size == biggest).GroupBy(row => row.DataSet))
+    {
+        Console.Write($"{group.Key,-14}");
+        foreach (var name in names)
+        {
+            var row = group.FirstOrDefault(item => item.Algorithm == name);
+            Console.Write(row is null ? $"{'-',14}" : $"{row.Milliseconds,14:F3}");
+        }
+        Console.WriteLine();
+    }
+}
+
+// Демонстрація черги задач за пріоритетом (двійкова купа, етап 4).
+// Купа порівнює TaskItem через CompareTo, тому в корені завжди найважливіша задача:
+// спочатку вищий пріоритет, потім найближчий дедлайн, потім менший Id.
+void DemoPriorityQueue()
+{
+    Console.WriteLine();
+    Console.WriteLine("Черга задач за пріоритетом (двійкова купа):");
+
+    var heap = new BinaryHeap();
+    var demo = new[]
+    {
+        new TaskItem(1, "Оновити документацію", DateTime.Today.AddDays(10), TaskPriority.Low, 4),
+        new TaskItem(2, "Код-рев'ю модуля оплат", DateTime.Today.AddDays(3), TaskPriority.High, 2),
+        new TaskItem(3, "Зустріч із замовником", DateTime.Today.AddDays(1), TaskPriority.Critical, 1.5),
+        new TaskItem(4, "Виправити дефект у звіті", DateTime.Today.AddDays(2), TaskPriority.Critical, 3),
+        new TaskItem(5, "Написати тести", DateTime.Today.AddDays(7), TaskPriority.Medium, 6),
+        new TaskItem(6, "Підготувати демо", DateTime.Today.AddDays(14), TaskPriority.Medium, 5)
+    };
+
+    foreach (var task in demo)
+    {
+        heap.Insert(task);
+        Console.WriteLine($"  додано: {task}");
+    }
+
+    Console.WriteLine($"\nУ купі {heap.Count} задач. Витягуємо по одній — найважливіша першою:");
+    var position = 1;
+    while (!heap.IsEmpty)
+        Console.WriteLine($"  {position++}. {heap.ExtractRoot()}");
 }
