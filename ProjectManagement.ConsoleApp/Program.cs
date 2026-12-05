@@ -32,7 +32,6 @@ while (true)
     Console.WriteLine("  5 - майже відсортовані");
     Console.WriteLine("  6 - перевірити всі алгоритми на однакових наборах");
     Console.WriteLine("  7 - бенчмарк усіх алгоритмів з експортом у CSV");
-    Console.WriteLine("  8 - демонстрація черги задач за пріоритетом");
     Console.WriteLine("  0 - вихід");
     Console.Write("Ваш вибір: ");
 
@@ -54,13 +53,6 @@ while (true)
     if (choice == "7")
     {
         RunBenchmark();
-        continue;
-    }
-
-    // 1в. Демонстрація пріоритетної черги на двійковій купі.
-    if (choice == "8")
-    {
-        DemoPriorityQueue();
         continue;
     }
 
@@ -285,33 +277,3 @@ void PrintBenchmarkSummary(List<BenchmarkRow> rows)
     }
 }
 
-// Демонстрація черги задач за пріоритетом (двійкова купа, етап 4).
-// Купа порівнює TaskItem через CompareTo, тому в корені завжди найважливіша задача:
-// спочатку вищий пріоритет, потім найближчий дедлайн, потім менший Id.
-void DemoPriorityQueue()
-{
-    Console.WriteLine();
-    Console.WriteLine("Черга задач за пріоритетом (двійкова купа):");
-
-    var heap = new BinaryHeap();
-    var demo = new[]
-    {
-        new TaskItem(1, "Оновити документацію", DateTime.Today.AddDays(10), TaskPriority.Low, 4),
-        new TaskItem(2, "Код-рев'ю модуля оплат", DateTime.Today.AddDays(3), TaskPriority.High, 2),
-        new TaskItem(3, "Зустріч із замовником", DateTime.Today.AddDays(1), TaskPriority.Critical, 1.5),
-        new TaskItem(4, "Виправити дефект у звіті", DateTime.Today.AddDays(2), TaskPriority.Critical, 3),
-        new TaskItem(5, "Написати тести", DateTime.Today.AddDays(7), TaskPriority.Medium, 6),
-        new TaskItem(6, "Підготувати демо", DateTime.Today.AddDays(14), TaskPriority.Medium, 5)
-    };
-
-    foreach (var task in demo)
-    {
-        heap.Insert(task);
-        Console.WriteLine($"  додано: {task}");
-    }
-
-    Console.WriteLine($"\nУ купі {heap.Count} задач. Витягуємо по одній — найважливіша першою:");
-    var position = 1;
-    while (!heap.IsEmpty)
-        Console.WriteLine($"  {position++}. {heap.ExtractRoot()}");
-}
